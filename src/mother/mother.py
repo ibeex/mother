@@ -45,6 +45,7 @@ from mother.config import (
 )
 from mother.conversation import ConversationState
 from mother.council import CouncilResult
+from mother.headless import HeadlessOutcome, read_piped_prompt, run_headless
 from mother.history import PromptHistory
 from mother.model_picker import AgentModeProvider, ModelPickerScreen, ModelProvider
 from mother.models import ModelEntry, resolve_model_entry
@@ -1003,6 +1004,20 @@ class MotherApp(App[None]):
     is_flag=True,
     help="Print the config file path Mother will use, then exit.",
 )
+@click.option(
+    "--print",
+    "print_mode",
+    "-p",
+    is_flag=True,
+    help="Non-interactive mode: process prompt and exit.",
+)
+@click.option(
+    "--verbose",
+    "-v",
+    is_flag=True,
+    help="Show extra non-interactive diagnostics on stderr (banner, tool events).",
+)
+@click.argument("prompt", required=False)
 def cli(
     model: str | None,
     system: str | None,
@@ -1015,8 +1030,11 @@ def cli(
     session_cleanup_age: str | None,
     init_config: bool,
     print_config_path: bool,
+    prompt: str | None,
+    print_mode: bool,
+    verbose: bool,
 ) -> None:
-    """Launch the Mother TUI chatbot."""
+    """Launch the Mother TUI chatbot, or process one prompt non-interactively."""
     if print_config_path:
         if CONFIG_FILE.exists():
             click.echo(str(CONFIG_FILE))
@@ -1070,6 +1088,13 @@ def cli(
         return
 
     session_manager: SessionManager | None = None
+    piped_prompt = read_piped_prompt() if prompt is None else None
+    effective_prompt = prompt if prompt is not None else piped_prompt
+    non_interactive = print_mode or effective_prompt is not None
+    if print_mode and not effective_prompt:
+        click.echo("Error: --print requires a prompt argument or piped stdin.", err=True)
+        click.get_current_context().exit(2)
+
     source_reference = fork_reference or session_reference
     if source_reference is not None:
         try:
@@ -1140,6 +1165,29 @@ def cli(
         except ValueError as exc:
             click.echo(str(exc))
             return
+
+    if non_interactive:
+        if effective_prompt is None:
+            raise AssertionError("Non-interactive mode requires a prompt")
+        if verbose and startup_notice is not None:
+            click.echo(startup_notice, err=True)
+        outcome: HeadlessOutcome = run_headless(
+            config,
+            effective_prompt,
+            session_manager=session_manager,
+            loaded_session=(
+                continue_last or session_reference is not None or fork_reference is not None
+            ),
+            verbose=verbose,
+        )
+        if outcome.error is not None:
+            click.echo(outcome.error, err=True)
+        if outcome.text is not None:
+            click.echo(outcome.text)
+        if outcome.exit_code:
+            click.get_current_context().exit(outcome.exit_code)
+        return
+
     app = MotherApp(
         config=config,
         session_manager=session_manager,

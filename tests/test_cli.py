@@ -262,4 +262,3 @@ def test_cli_uses_first_configured_model_when_default_is_not_set(
     notice = cast(str, mock_app_cls.call_args.kwargs["startup_notice"])
     assert "using the first configured model 'first-model'" in notice
     mock_app.run.assert_called_once()  # pyright: ignore[reportAny]
-

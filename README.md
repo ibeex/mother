@@ -46,6 +46,7 @@ Mother is not trying to out-autonomize fully agentic coding tools. It is for a d
 - `/new` to start a fresh session and clear chat/output context
 - clipboard image paste in the prompt via `Ctrl+V` (with `Cmd+V` still working for normal paste on macOS)
 - explicit `[[fetch https://...]]` prompt expansion in any chat or agent turn
+- non-interactive one-shot prompts via `mother -p "..."` or piped stdin
 - agent mode with tool traces
 - deep research mode with plan-first web research loops
 - guarded local `bash` execution with in-app approval prompts for risky commands
@@ -363,6 +364,29 @@ Notes:
 - prompt expansion currently limits itself to the first 3 fetched URLs per turn
 - fetched content is truncated before injection to avoid exploding prompt size
 - fetch failures are included as inline error notes instead of aborting the turn
+
+## Non-interactive mode
+
+Use `--print` / `-p` to process one prompt and exit instead of opening the TUI:
+
+```bash
+mother -p "who are you"
+mother -p "who are you" --verbose   # extra diagnostics on stderr
+mother --print "summarize these notes" < notes.txt
+```
+
+You can also pipe the prompt directly to Mother without a flag:
+
+```bash
+echo "who are you" | mother
+```
+
+Only the answer is written to stdout. By default Mother also suppresses the
+pydantic-ai startup banner; pass `--verbose` / `-v` to show the banner, tool
+events, and other notices on stderr. Errors always go to stderr. Mother uses the
+same config, model, tools, and session handling as the TUI. Piped input is
+treated as non-interactive only when it is not empty, so launching `mother` with
+an interactive terminal still opens the TUI.
 
 ## Sessions
 
