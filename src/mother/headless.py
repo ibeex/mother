@@ -43,6 +43,21 @@ def read_piped_prompt() -> str | None:
     return stripped or None
 
 
+def combine_prompt_with_stdin(prompt: str | None, piped_prompt: str | None) -> str | None:
+    """Merge an explicit prompt argument with piped stdin text.
+
+    A prompt argument wins when nothing is piped; piped text becomes the prompt
+    when no argument is given; both are combined so that
+    ``cat notes.txt | mother "summarize this"`` works as expected.
+    """
+    argument = prompt.strip() if prompt is not None else ""
+    if not argument:
+        return piped_prompt
+    if piped_prompt is None:
+        return prompt
+    return f"{prompt}\n\n{piped_prompt}"
+
+
 @contextmanager
 def _headless_banner_environment(verbose: bool) -> Generator[None]:
     """Hide pydantic-ai's startup banner unless verbose output is requested."""

@@ -45,7 +45,12 @@ from mother.config import (
 )
 from mother.conversation import ConversationState
 from mother.council import CouncilResult
-from mother.headless import HeadlessOutcome, read_piped_prompt, run_headless
+from mother.headless import (
+    HeadlessOutcome,
+    combine_prompt_with_stdin,
+    read_piped_prompt,
+    run_headless,
+)
 from mother.history import PromptHistory
 from mother.model_picker import AgentModeProvider, ModelPickerScreen, ModelProvider
 from mother.models import ModelEntry, resolve_model_entry
@@ -1088,8 +1093,7 @@ def cli(
         return
 
     session_manager: SessionManager | None = None
-    piped_prompt = read_piped_prompt() if prompt is None else None
-    effective_prompt = prompt if prompt is not None else piped_prompt
+    effective_prompt = combine_prompt_with_stdin(prompt, read_piped_prompt())
     non_interactive = print_mode or effective_prompt is not None
     if print_mode and not effective_prompt:
         click.echo("Error: --print requires a prompt argument or piped stdin.", err=True)

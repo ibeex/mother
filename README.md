@@ -378,7 +378,15 @@ mother --print "summarize these notes" < notes.txt
 You can also pipe the prompt directly to Mother without a flag:
 
 ```bash
-echo "who are you" | mother
+cat notes.txt | mother
+```
+
+When both a prompt argument and piped input are present, Mother appends the piped
+text to the prompt, so the natural command-line form works:
+
+```bash
+cat README.md | mother "can you summarize this"
+mother -p "summarize this" < notes.txt   # prompt argument + stdin content
 ```
 
 Only the answer is written to stdout. By default Mother also suppresses the

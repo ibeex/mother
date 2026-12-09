@@ -9,7 +9,7 @@ import pytest
 from click.testing import CliRunner
 
 from mother import MotherConfig, cli
-from mother.headless import HeadlessOutcome, run_headless
+from mother.headless import HeadlessOutcome, combine_prompt_with_stdin, run_headless
 from mother.models import ModelEntry
 from mother.runtime import RuntimeResponse
 from mother.session import SessionManager
@@ -94,6 +94,49 @@ def test_cli_reads_prompt_from_piped_stdin() -> None:
     assert result.output.strip() == "I am Mother."
     assert mock_headless.call_args.args[1] == "who are you"
     mock_app_cls.assert_not_called()
+
+
+def test_cli_combines_prompt_argument_with_piped_stdin() -> None:
+    runner = CliRunner()
+    config = MotherConfig(model="gpt-5", models=[_test_model_entry()])
+    outcome = HeadlessOutcome(text="I am Mother.")
+
+    with (
+        patch("mother.mother.load_config", return_value=config),
+        patch("mother.mother.run_headless", return_value=outcome) as mock_headless,
+        patch("mother.mother.MotherApp") as mock_app_cls,
+    ):
+        result = runner.invoke(cli, ["summarize this"], input="README body\n")
+
+    assert result.exit_code == 0
+    assert result.output.strip() == "I am Mother."
+    assert mock_headless.call_args.args[1] == "summarize this\n\nREADME body"
+    mock_app_cls.assert_not_called()
+
+
+def test_cli_prompt_argument_wins_when_stdin_is_empty() -> None:
+    runner = CliRunner()
+    config = MotherConfig(model="gpt-5", models=[_test_model_entry()])
+    outcome = HeadlessOutcome(text="I am Mother.")
+
+    with (
+        patch("mother.mother.load_config", return_value=config),
+        patch("mother.mother.run_headless", return_value=outcome) as mock_headless,
+        patch("mother.mother.MotherApp") as mock_app_cls,
+    ):
+        result = runner.invoke(cli, ["who are you"], input="   \n")
+
+    assert result.exit_code == 0
+    assert mock_headless.call_args.args[1] == "who are you"
+    mock_app_cls.assert_not_called()
+
+
+def test_combine_prompt_with_stdin_variants() -> None:
+    assert combine_prompt_with_stdin(None, None) is None
+    assert combine_prompt_with_stdin(None, "notes") == "notes"
+    assert combine_prompt_with_stdin("ask", None) == "ask"
+    assert combine_prompt_with_stdin("ask", "notes") == "ask\n\nnotes"
+    assert combine_prompt_with_stdin("  ", "notes") == "notes"
 
 
 def test_cli_verbose_flag_is_forwarded_to_headless_mode() -> None:
