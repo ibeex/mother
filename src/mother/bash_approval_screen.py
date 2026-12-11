@@ -7,7 +7,7 @@ from typing import ClassVar, override
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import Container, Vertical
+from textual.containers import Container, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
@@ -45,7 +45,8 @@ class BashApprovalScreen(ModalScreen[bool]):
             with Vertical(id="bash-approval-dialog"):
                 yield Static(title, id="bash-approval-title")
                 yield Static("Command", classes="bash-approval-label")
-                yield Static(self.decision.command, id="bash-approval-command")
+                with VerticalScroll(id="bash-approval-command-scroll"):
+                    yield Static(self.decision.command, id="bash-approval-command")
                 yield Static(
                     f"Guard model: {self.decision.model_name}",
                     id="bash-approval-model",

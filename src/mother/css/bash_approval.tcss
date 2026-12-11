@@ -5,10 +5,11 @@ BashApprovalScreen {
 
 #bash-approval-modal {
     width: 88;
-    max-width: 100%;
-    max-height: 90%;
+    max-width: 95%;
+    height: auto;
+    max-height: 90vh;
     background: $surface;
-    border: round $warning 20%;
+    border: round $warning;
     padding: 1 2;
 }
 
@@ -25,13 +26,21 @@ BashApprovalScreen {
 
 .bash-approval-label {
     text-style: bold;
+    color: $text-muted;
+}
+
+#bash-approval-command-scroll {
+    height: auto;
+    max-height: 60vh;
+    overflow-y: auto;
+    background: $panel;
+    border: round $surface;
+    padding: 0 1;
+    margin: 1 0;
 }
 
 #bash-approval-command {
-    background: $panel;
-    border: round $surface 40%;
-    padding: 1;
-    margin: 1 0;
+    width: 100%;
 }
 
 #bash-approval-model,
@@ -41,5 +50,6 @@ BashApprovalScreen {
 }
 
 #bash-approval-help {
-    margin-top: 2;
+    color: $text-muted;
+    margin-top: 1;
 }
