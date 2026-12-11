@@ -462,7 +462,7 @@ wheels = [
 
 [[package]]
 name = "mother"
-version = "0.9.42"
+version = "0.9.43"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
