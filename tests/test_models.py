@@ -5,6 +5,7 @@ import asyncio
 
 import httpx2
 import pytest
+from pydantic_ai.models import Model as PydanticModel
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 
@@ -115,3 +116,24 @@ def test_every_provider_uses_the_user_agent_stamping_client(
     assert _stamp_user_agent in built[0].event_hooks["request"]
 
     asyncio.run(built[0].aclose())
+
+
+def test_stale_provider_sdk_reports_an_actionable_upgrade_hint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An env with a pre-httpx2 SDK must explain the fix instead of a bare TypeError."""
+
+    def _reject_http_client(
+        _entry: ModelEntry,
+        _api_key: str | None,
+        _base_url: str | None,
+        http_client: httpx2.AsyncClient,
+    ) -> PydanticModel:
+        raise TypeError(
+            f"Invalid `http_client` argument; Expected httpx.AsyncClient, got {type(http_client)}"
+        )
+
+    monkeypatch.setattr(models, "_provider_model", _reject_http_client)
+
+    with pytest.raises(RuntimeError, match="httpx2"):
+        _ = models._build_pydantic_model(_entry("openai-chat"), "")

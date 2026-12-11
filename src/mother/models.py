@@ -261,12 +261,19 @@ def _build_http_client(ca_bundle_path: str) -> httpx2.AsyncClient:
     )
 
 
-def _build_pydantic_model(entry: ModelEntry, ca_bundle_path: str) -> PydanticModel:
-    """Create a pydantic-ai model instance for a registry entry."""
-    api_key = resolve_api_key(entry) or None
-    base_url = entry.base_url or None
-    http_client = _build_http_client(ca_bundle_path)
+_HTTP_CLIENT_MISMATCH_HINT = (
+    "The provider SDK rejected Mother's httpx2 HTTP client. This means the installed "
+    "pydantic-ai-slim, anthropic, or openai package is too old: releases before "
+    "httpx2 support still expect an httpx client and cannot share the client Mother "
+    "builds. Upgrade the environment (for example `uv sync --upgrade` in a "
+    "checkout, or reinstall Mother so its dependency floors apply)."
+)
 
+
+def _provider_model(
+    entry: ModelEntry, api_key: str | None, base_url: str | None, http_client: httpx2.AsyncClient
+) -> PydanticModel:
+    """Instantiate the pydantic-ai model and provider for one registry entry."""
     if entry.api_type == "openai-responses":
         provider = OpenAIProvider(base_url=base_url, api_key=api_key, http_client=http_client)
         return OpenAIResponsesModel(
@@ -280,6 +287,22 @@ def _build_pydantic_model(entry: ModelEntry, ca_bundle_path: str) -> PydanticMod
 
     provider = AnthropicProvider(base_url=base_url, api_key=api_key, http_client=http_client)
     return AnthropicModel(entry.name, provider=provider)
+
+
+def _build_pydantic_model(entry: ModelEntry, ca_bundle_path: str) -> PydanticModel:
+    """Create a pydantic-ai model instance for a registry entry."""
+    api_key = resolve_api_key(entry) or None
+    base_url = entry.base_url or None
+    http_client = _build_http_client(ca_bundle_path)
+
+    try:
+        return _provider_model(entry, api_key, base_url, http_client)
+    except TypeError as error:
+        # Older anthropic/openai releases type-check the passed client against
+        # httpx instead of httpx2 and raise a bare TypeError with no guidance.
+        if "http_client" not in str(error):
+            raise
+        raise RuntimeError(_HTTP_CLIENT_MISMATCH_HINT) from error
 
 
 def create_pydantic_model(entry: ModelEntry, ca_bundle_path: str = "") -> PydanticModel:
