@@ -14,11 +14,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import wraps
 from inspect import isawaitable
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit, urlunsplit
-
-from pydantic_ai import Tool
-from pydantic_ai.messages import ModelMessage
 
 from mother.models import ModelEntry
 from mother.runtime import (
@@ -29,6 +26,10 @@ from mother.runtime import (
     RuntimeToolEvent,
 )
 from mother.stats import TurnUsage
+
+if TYPE_CHECKING:
+    from pydantic_ai import Tool
+    from pydantic_ai.messages import ModelMessage
 
 _APPROVAL_WORDS: frozenset[str] = frozenset(
     {
@@ -568,6 +569,8 @@ class DeepResearchRunner:
         tool: Tool[None],
         round_state: ResearchRound,
     ) -> Tool[None]:
+        from pydantic_ai import Tool
+
         original = cast(Callable[..., object], tool.function)
 
         @wraps(original)
@@ -601,6 +604,8 @@ class DeepResearchRunner:
         state: ResearchState,
         round_state: ResearchRound,
     ) -> Tool[None]:
+        from pydantic_ai import Tool
+
         original = cast(Callable[..., object], tool.function)
 
         @wraps(original)

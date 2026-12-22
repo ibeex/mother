@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Literal
-
-from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from typing import TYPE_CHECKING, Literal
 
 from mother.session import SessionEntry
+
+if TYPE_CHECKING:
+    from pydantic_ai.messages import ModelMessage
 
 ConversationRole = Literal["user", "assistant"]
 
@@ -47,6 +48,8 @@ class ConversationState:
 
     def append_synthetic_turn(self, user_text: str, assistant_text: str) -> None:
         """Append a completed turn directly into model history and transcript state."""
+        from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
+
         self.message_history.extend(
             [
                 ModelRequest(parts=[UserPromptPart(user_text)]),
@@ -96,6 +99,8 @@ def restore_conversation(
         elif entry["role"] == "assistant" and pending_user is not None:
             turns.append((pending_user, entry["content"]))
             pending_user = None
+
+    from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 
     state = ConversationState()
     for user_text, assistant_text in turns:

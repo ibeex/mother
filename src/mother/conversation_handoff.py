@@ -3,21 +3,21 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
-from pydantic_ai.messages import (
-    BinaryContent,
-    ModelMessage,
-    ModelRequest,
-    ModelResponse,
-    TextContent,
-    TextPart,
-    UserContent,
-    UserPromptPart,
-)
+if TYPE_CHECKING:
+    from pydantic_ai.messages import (
+        ModelMessage,
+        ModelRequest,
+        ModelResponse,
+        UserContent,
+    )
 
 
 def portable_history(messages: Sequence[ModelMessage]) -> list[ModelMessage]:
     """Return a safe text-only copy of model history for cross-model replay."""
+    from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
+
     portable: list[ModelMessage] = []
     for message in messages:
         converted = _message_to_text(message)
@@ -33,6 +33,8 @@ def portable_history(messages: Sequence[ModelMessage]) -> list[ModelMessage]:
 
 def _message_to_text(message: ModelMessage) -> tuple[str, str] | None:
     """Convert a pydantic-ai message to a simple role/text pair when possible."""
+    from pydantic_ai.messages import ModelRequest
+
     if isinstance(message, ModelRequest):
         text = _request_text(message)
         if text:
@@ -46,6 +48,8 @@ def _message_to_text(message: ModelMessage) -> tuple[str, str] | None:
 
 def _request_text(request: ModelRequest) -> str:
     """Extract user-visible prompt text from a model request."""
+    from pydantic_ai.messages import UserPromptPart
+
     parts: list[str] = []
     for part in request.parts:
         if isinstance(part, UserPromptPart):
@@ -57,6 +61,8 @@ def _request_text(request: ModelRequest) -> str:
 
 def _response_text(response: ModelResponse) -> str:
     """Extract only user-visible assistant text from a model response."""
+    from pydantic_ai.messages import TextPart
+
     parts: list[str] = []
     for part in response.parts:
         if isinstance(part, TextPart) and part.content:
@@ -66,6 +72,8 @@ def _response_text(response: ModelResponse) -> str:
 
 def _part_text(part: object) -> str:
     """Return safe portable text for the supported pydantic-ai message parts."""
+    from pydantic_ai.messages import TextPart, UserPromptPart
+
     if isinstance(part, UserPromptPart):
         return _user_content_text(part.content)
     if isinstance(part, TextPart):
@@ -88,6 +96,8 @@ def _user_content_text(content: str | Sequence[UserContent]) -> str:
 
 def _user_content_item_text(item: UserContent) -> str:
     """Render a single user-content item safely for model handoff."""
+    from pydantic_ai.messages import BinaryContent, TextContent
+
     if isinstance(item, str):
         return item
     if isinstance(item, TextContent):

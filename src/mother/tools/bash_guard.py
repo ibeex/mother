@@ -6,8 +6,6 @@ import re
 from dataclasses import dataclass
 from typing import Literal, Protocol, cast
 
-from pydantic_ai import Agent
-
 from mother.models import create_pydantic_model, fallback_model_entry, get_model_entry
 
 Label = Literal["OK", "Warning", "Fatal"]
@@ -109,6 +107,8 @@ class BashGuardDecision:
 
 def _get_guard_agent(model_name: str) -> GuardAgent:
     # Only the underlying model is cached, scoped to the running event loop.
+    from pydantic_ai import Agent
+
     entry = get_model_entry(model_name)
     if entry is None:
         entry = fallback_model_entry(model_name)

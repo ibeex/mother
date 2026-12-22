@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import mimetypes
+import sys
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from functools import wraps
@@ -11,31 +12,22 @@ from inspect import Parameter, isawaitable, signature
 from pathlib import Path
 from time import perf_counter
 from types import TracebackType
-from typing import Literal, Protocol, cast, runtime_checkable
-
-from pydantic_ai import Agent, AgentRunResultEvent, Tool, capture_run_messages
-from pydantic_ai.exceptions import UsageLimitExceeded
-from pydantic_ai.messages import (
-    BinaryContent,
-    ModelMessage,
-    ModelRequest,
-    ModelResponse,
-    PartDeltaEvent,
-    PartStartEvent,
-    RetryPromptPart,
-    TextPart,
-    TextPartDelta,
-    ThinkingPart,
-    ThinkingPartDelta,
-    ToolReturnPart,
-    UserContent,
-)
-from pydantic_ai.settings import ModelSettings
-from pydantic_ai.usage import RunUsage, UsageLimits
+from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 from mother.interrupts import UserInterruptedError
 from mother.models import ModelEntry, create_pydantic_model
 from mother.stats import TurnUsage
+
+if TYPE_CHECKING:
+    from pydantic_ai import Agent, AgentRunResultEvent, Tool
+    from pydantic_ai.messages import (
+        ModelMessage,
+        ModelRequest,
+        PartDeltaEvent,
+        PartStartEvent,
+        UserContent,
+    )
+    from pydantic_ai.usage import UsageLimits
 
 DEFAULT_STREAM_UPDATE_INTERVAL_SECONDS = 0.0
 TUI_STREAM_UPDATE_INTERVAL_SECONDS = 1 / 30
@@ -212,6 +204,8 @@ class ChatRuntime:
         prompt_text: str,
         attachments: list[Path],
     ) -> str | list[UserContent]:
+        from pydantic_ai.messages import BinaryContent
+
         if not attachments:
             return prompt_text
 
@@ -336,6 +330,8 @@ class ChatRuntime:
             )
             return result
 
+        from pydantic_ai import Tool
+
         return Tool(
             wrapped,
             takes_ctx=tool.takes_ctx,
@@ -374,10 +370,14 @@ class ChatRuntime:
 
     @staticmethod
     def _has_retryable_tool_result(message: ModelRequest) -> bool:
+        from pydantic_ai.messages import RetryPromptPart, ToolReturnPart
+
         return any(isinstance(part, ToolReturnPart | RetryPromptPart) for part in message.parts)
 
     @staticmethod
     def _has_tool_return(message: ModelRequest) -> bool:
+        from pydantic_ai.messages import ToolReturnPart
+
         return any(isinstance(part, ToolReturnPart) for part in message.parts)
 
     @staticmethod
@@ -385,6 +385,8 @@ class ChatRuntime:
         messages: list[ModelMessage],
     ) -> list[ModelMessage] | None:
         """Drop trailing model responses that requested tools which never ran."""
+        from pydantic_ai.messages import ModelRequest, ModelResponse
+
         preserved = list(messages)
         while preserved:
             last_message = preserved[-1]
@@ -403,6 +405,9 @@ class ChatRuntime:
     def _preserve_partial_messages(
         messages: list[ModelMessage], error: Exception
     ) -> list[ModelMessage] | None:
+        from pydantic_ai.exceptions import UsageLimitExceeded
+        from pydantic_ai.messages import ModelRequest
+
         if not isinstance(error, UsageLimitExceeded):
             return None
 
@@ -431,6 +436,9 @@ class ChatRuntime:
         wrapped_tools: list[Tool[None]],
         tool_call_limit: int | None,
     ) -> bool:
+        from pydantic_ai.exceptions import UsageLimitExceeded
+        from pydantic_ai.messages import ModelRequest
+
         if not isinstance(error, UsageLimitExceeded):
             return False
         if not wrapped_tools or tool_call_limit != 1 or not recovery_messages:
@@ -445,6 +453,8 @@ class ChatRuntime:
         on_text_update: Callable[[str], None] | None,
         on_thinking_update: Callable[[str], None] | None,
     ) -> None:
+        from pydantic_ai.messages import TextPart, ThinkingPart
+
         if isinstance(event.part, ThinkingPart):
             progress.append_thinking(event.part.content, on_thinking_update)
             return
@@ -459,6 +469,8 @@ class ChatRuntime:
         on_text_update: Callable[[str], None] | None,
         on_thinking_update: Callable[[str], None] | None,
     ) -> None:
+        from pydantic_ai.messages import TextPartDelta, ThinkingPartDelta
+
         if isinstance(event.delta, ThinkingPartDelta):
             progress.append_thinking(event.delta.content_delta, on_thinking_update)
             return
@@ -473,6 +485,9 @@ class ChatRuntime:
         on_text_update: Callable[[str], None] | None,
         on_thinking_update: Callable[[str], None] | None,
     ) -> AgentRunResultEvent[str] | None:
+        from pydantic_ai import AgentRunResultEvent
+        from pydantic_ai.messages import PartDeltaEvent, PartStartEvent
+
         if isinstance(event, AgentRunResultEvent):
             return cast(AgentRunResultEvent[str], event)
         if isinstance(event, PartStartEvent):
@@ -548,6 +563,9 @@ class ChatRuntime:
         on_text_update: Callable[[str], None] | None,
         on_thinking_update: Callable[[str], None] | None,
     ) -> AgentRunResultEvent[str]:
+        from pydantic_ai import capture_run_messages
+        from pydantic_ai.settings import ModelSettings
+
         with capture_run_messages() as captured_messages:
             captured_messages_ref.messages = captured_messages
             stream_events = cast(
@@ -596,6 +614,8 @@ class ChatRuntime:
         on_text_update: Callable[[str], None] | None,
         on_thinking_update: Callable[[str], None] | None,
     ) -> RuntimeResponse:
+        from pydantic_ai.usage import RunUsage
+
         final_text = final_result.result.output
         final_response = final_result.result.response
         final_thinking = final_response.thinking or progress.thinking
@@ -727,6 +747,8 @@ class ChatRuntime:
         ):
             return None
 
+        from pydantic_ai.messages import ModelRequest
+
         assert recovery_messages is not None
         last_message = recovery_messages[-1]
         has_completed_tool_result = isinstance(
@@ -781,6 +803,13 @@ class ChatRuntime:
         on_tool_event: Callable[[RuntimeToolEvent], None] | None = None,
         on_recovery_event: Callable[[RuntimeRecoveryEvent], None] | None = None,
     ) -> RuntimeResponse:
+        from pydantic_ai.usage import UsageLimits
+
+        agent_class = cast(
+            "type[Agent[None, str]]",
+            sys.modules[__name__].Agent,
+        )
+
         tool_state = _ToolState()
         wrapped_tools = [
             self._wrapped_tool(tool, on_tool_event=on_tool_event, tool_state=tool_state)
@@ -788,15 +817,15 @@ class ChatRuntime:
         ]
         user_prompt = self._build_user_prompt(prompt_text, attachments)
         agent: Agent[None, str]
-        if "deps_type" in signature(Agent).parameters:
-            agent = Agent(
+        if "deps_type" in signature(agent_class).parameters:
+            agent = agent_class(
                 create_pydantic_model(self.model_entry, self.ca_bundle_path),
                 tools=wrapped_tools,
                 instructions=system_prompt,
                 deps_type=type(None),
             )
         else:
-            agent = Agent(  # pyright: ignore[reportCallIssue, reportArgumentType]
+            agent = agent_class(  # pyright: ignore[reportCallIssue, reportArgumentType]
                 create_pydantic_model(self.model_entry, self.ca_bundle_path),
                 tools=wrapped_tools,
                 instructions=system_prompt,
@@ -901,3 +930,12 @@ class ChatRuntime:
             if partial_messages is not None:
                 raise RuntimePartialRunError(exc, partial_messages) from exc
             raise
+
+
+def __getattr__(name: str) -> object:
+    """Keep lazy pydantic-ai attributes patchable for tests and callers."""
+    if name == "Agent":
+        from pydantic_ai import Agent
+
+        return Agent
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

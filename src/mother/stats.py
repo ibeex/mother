@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING
 
-from pydantic_ai.usage import RunUsage
+if TYPE_CHECKING:
+    from pydantic_ai.usage import RunUsage
 
 
 def _add_optional(total: int | None, value: int | None) -> int | None:

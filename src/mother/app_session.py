@@ -5,9 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
-
-from pydantic_ai import Tool
+from typing import TYPE_CHECKING, cast
 
 from mother.agent_modes import (
     DEFAULT_AGENT_PROFILE,
@@ -36,6 +34,9 @@ from mother.stats import SessionUsage, TurnUsage
 from mother.system_prompt import build_system_prompt
 from mother.tools import get_default_tools
 from mother.tools.bash_guard import BashGuardDecision
+
+if TYPE_CHECKING:
+    from pydantic_ai import Tool
 
 RESUME_HISTORY_TURN_LIMIT = 40
 

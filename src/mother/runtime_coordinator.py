@@ -9,9 +9,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from queue import Queue
-from typing import TypeVar, cast
-
-from pydantic_ai import Tool
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from mother.app_session import AppSession
 from mother.council import CouncilProgressUpdate, CouncilResult, CouncilRunner
@@ -30,6 +28,9 @@ from mother.runtime_presentation import RuntimePresentationController
 from mother.stats import TurnUsage
 from mother.tools.bash_guard import BashGuardDecision
 from mother.widgets import Response, ThinkingOutput
+
+if TYPE_CHECKING:
+    from pydantic_ai import Tool
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")

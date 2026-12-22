@@ -13,16 +13,14 @@ from functools import cache
 from inspect import isawaitable
 from pathlib import Path
 from threading import RLock
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 from weakref import WeakKeyDictionary
 
 import httpx2
-from pydantic_ai.models import Model as PydanticModel
-from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
-from pydantic_ai.providers.anthropic import AnthropicProvider
-from pydantic_ai.providers.openai import OpenAIProvider
-from pydantic_ai.settings import ModelSettings
+
+if TYPE_CHECKING:
+    from pydantic_ai.models import Model as PydanticModel
+    from pydantic_ai.settings import ModelSettings
 
 from mother.user_agent import user_agent
 
@@ -68,7 +66,7 @@ _DEFAULT_KEYS_FILE = Path.home() / ".config" / "mother" / "keys.json"
 # default for Responses models; a per-model ``model_settings`` override can turn it back
 # on for endpoints that support it.
 _OPENAI_RESPONSES_DEFAULT_SETTINGS: ModelSettings = cast(
-    ModelSettings, cast(object, {"openai_prompt_cache_diagnostics": False})
+    "ModelSettings", cast(object, {"openai_prompt_cache_diagnostics": False})
 )
 
 logger = logging.getLogger(__name__)
@@ -274,6 +272,11 @@ def _provider_model(
     entry: ModelEntry, api_key: str | None, base_url: str | None, http_client: httpx2.AsyncClient
 ) -> PydanticModel:
     """Instantiate the pydantic-ai model and provider for one registry entry."""
+    from pydantic_ai.models.anthropic import AnthropicModel
+    from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+    from pydantic_ai.providers.anthropic import AnthropicProvider
+    from pydantic_ai.providers.openai import OpenAIProvider
+
     if entry.api_type == "openai-responses":
         provider = OpenAIProvider(base_url=base_url, api_key=api_key, http_client=http_client)
         return OpenAIResponsesModel(

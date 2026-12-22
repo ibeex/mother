@@ -5,10 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable, Coroutine
 from pathlib import Path, PurePath
 from time import monotonic
-from typing import ClassVar, cast, override
+from typing import TYPE_CHECKING, ClassVar, cast, override
 
 import click
-from pydantic_ai import Tool
 from textual import events, on, work
 from textual.app import App, ComposeResult, ScreenStackError
 from textual.binding import Binding, BindingType
@@ -85,6 +84,9 @@ from mother.widgets import (
     ThinkingOutput,
     WelcomeBanner,
 )
+
+if TYPE_CHECKING:
+    from pydantic_ai import Tool
 
 PromptNavigateEvent = (
     PromptTextArea.SlashNavigate

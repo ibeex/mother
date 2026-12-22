@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-
-from pydantic_ai import Tool
+from typing import TYPE_CHECKING
 
 from mother.agent_modes import DEFAULT_AGENT_PROFILE, AgentProfile
 from mother.tools.bash_guard import BashGuardDecision
+
+if TYPE_CHECKING:
+    from pydantic_ai import Tool
 
 
 class ToolRegistry:
@@ -16,6 +18,8 @@ class ToolRegistry:
         self._tools: list[Tool[None]] = []
 
     def register(self, tool: Tool[None] | Callable[..., object]) -> None:
+        from pydantic_ai import Tool
+
         if isinstance(tool, Tool):
             self._tools.append(tool)
             return
